@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flowshop Optimizer</title>
+    <style>
+        :root {
+            --primary: #3498db;
+            --secondary: #2ecc71;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f7f9fc;
+            color: var(--dark);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, var(--primary), #2980b9);
+            color: white;
+            padding: 20px 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        
+        header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+        
+        .logo i {
+            margin-right: 10px;
+            font-size: 28px;
+        }
+        
+        main {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            grid-gap: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        h2 {
+            color: var(--primary);
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        select, input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        input[type="number"] {
+            width: 100%;
+        }
+        
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: 100%;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        .results {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-gap: 20px;
+        }
+        
+        .metric {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .metric-label {
+            font-weight: bold;
+            min-width: 120px;
+        }
+        
+        .metric-value {
+            font-size: 18px;
+            color: var(--primary);
+        }
+        
+        #gantt-container {
+            height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .machine-row {
+            display: flex;
+            height: 50px;
+            margin-bottom: 5px;
+            position: relative;
+            background-color: #f5f5f5;
+            border-radius: 4px;
+        }
+        
+        .machine-label {
+            position: absolute;
+            left: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-weight: bold;
+            z-index: 10;
+            background: rgba(255,255,255,0.8);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        
+        .job-block {
+            position: absolute;
+            height: 80%;
+            top: 10%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+            font-size: 12px;
+        }
+        
+        .timeline {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-left: 0;
+            padding-right: 20px;
+        }
+        
+        .timeline-mark {
+            position: relative;
+            text-align: center;
+            color: #777;
+            font-size: 12px;
+        }
+        
+        .timeline-mark::before {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: 50%;
+            height: 5px;
+            width: 1px;
+            background-color: #ddd;
+        }
+        
+        .sequence-display {
+            background-color: #f5f7fa;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+        
+        .job-num {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            background-color: var(--primary);
+            color: white;
+            border-radius: 50%;
+            margin-right: 5px;
+            font-weight: bold;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        /* Responsive design */
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+            
+            .results {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Loading spinner */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: var(--primary);
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Colors for jobs in Gantt */
+        .color-0 { background-color: #3498db; }
+        .color-1 { background-color: #2ecc71; }
+        .color-2 { background-color: #e74c3c; }
+        .color-3 { background-color: #f39c12; }
+        .color-4 { background-color: #9b59b6; }
+        .color-5 { background-color: #1abc9c; }
+        .color-6 { background-color: #d35400; }
+        .color-7 { background-color: #34495e; }
+        .color-8 { background-color: #16a085; }
+        .color-9 { background-color: #27ae60; }
+        .color-10 { background-color: #2980b9; }
+        .color-11 { background-color: #8e44ad; }
+        .color-12 { background-color: #f1c40f; }
+        .color-13 { background-color: #e67e22; }
+        .color-14 { background-color: #c0392b; }
+        .color-15 { background-color: #7f8c8d; }
+        .color-16 { background-color: #3498db; }
+        .color-17 { background-color: #2ecc71; }
+        .color-18 { background-color: #e74c3c; }
+        .color-19 { background-color: #f39c12; }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo">
+                <i class="fas fa-tasks"></i>
+                <span>FlowShop Optimizer</span>
+            </div>
+        </div>
+    </header>
+    
+    <div class="container">
+        <main>
+            <section class="parameters">
+                <div class="card">
+                    <h2>Algorithm Selection</h2>
+                    <form id="algorithm-form">
+                        <div>
+                            <label for="algorithm">Select Algorithm:</label>
+                            <select id="algorithm" name="algorithm">
+                                <option value="branch_bound">Branch and Bound</option>
+
+                                <option value="neh">NEH Heuristic</option>
+                                <option value="greedy_neh">Greedy NEH Heuristic</option>
+                                <option value="cds">CDS Heuristic</option>
+                                <option value="Gupta">Gupta Heuristic</option>
+                                <option value="palmer">Palmer Heuristic</option>
+
+                                <option value="hillclimbing">Hill Climbing</option>
+                                <option value="recuit">Simulated Annealing</option>
+                                <option value="tabou">Recherche Tabou</option>
+                                <option value="vns">Vns</option>
+
+                                <option value="aco">Ant Colony Optimization (ACO)</option>
+                                <option value="genetic">Genetic Algorithm</option>
+
+                                <option value="ibmdynam">Iterative Beam Search (Hybridation bas niveau)</option>
+                                <option value="ibm">Iterative Beam Search (Hybridation haut niveau)</option>
+                            </select>                            
+                        </div>
+                        
+                        <div id="genetic-params">
+                            <h2>Genetic Algorithm Parameters</h2>
+                            
+                            <label for="pop-size">Population Size:</label>
+                            <input type="number" id="pop-size" name="pop-size" min="10" value="100">
+                            
+                            <label for="generations">Max Generations:</label>
+                            <input type="number" id="generations" name="Max generations" min="10" value="100">
+                            
+                            <label for="crossover-prob">Crossover Probability:</label>
+                            <input type="number" id="crossover-prob" name="crossover-prob" min="0" max="1" step="0.01" value="0.8">
+                            
+                            <label for="mutation-prob">Mutation Probability:</label>
+                            <input type="number" id="mutation-prob" name="mutation-prob" min="0" max="1" step="0.01" value="0.2">
+                            
+                            <label for="tournament-size">Tournament Size:</label>
+                            <input type="number" id="tournament-size" name="tournament-size" min="2" value="5">
+                            
+                            <label for="elite-size">Elite Size:</label>
+                            <input type="number" id="elite-size" name="elite-size" min="0" value="10">
+                        </div>
+                        <div id="aco-params" style="display: none;">
+                            <h2>Ant Colony Optimization Parameters</h2>
+                        
+                            <label for="aco-num-ants">Number of Ants:</label>
+                            <input type="number" id="aco-num-ants" name="aco-num-ants" min="1" value="20">
+                        
+                            <label for="aco-iterations">Max Iterations:</label>
+                            <input type="number" id="aco-iterations" name="aco-iterations" min="10" value="100">
+                        
+                            <label for="aco-alpha">Alpha (Pheromone Importance):</label>
+                            <input type="number" id="aco-alpha" name="aco-alpha" step="0.1" value="1.0">
+                        
+                            <label for="aco-beta">Beta (Heuristic Importance):</label>
+                            <input type="number" id="aco-beta" name="aco-beta" step="0.1" value="2.0">
+                        
+                            <label for="aco-evaporation-rate">Evaporation Rate:</label>
+                            <input type="number" id="aco-evaporation-rate" name="aco-evaporation-rate" step="0.01" min="0" max="1" value="0.5">
+                        
+                            <label for="aco-q0">Q0 (Exploitation vs Exploration):</label>
+                            <input type="number" id="aco-q0" name="aco-q0" step="0.01" min="0" max="1" value="0.9">
+                        </div>       
+
+                        <div id="recuit-params" style="display: none;">
+                            <h2>Recuit Simulé - Paramètres</h2>
+
+                            <label for="recuit-initial-temperature">Température Initiale :</label>
+                            <input type="number" id="recuit-initial-temperature" name="recuit-initial-temperature" min="1" value="1000">
+
+                            <label for="recuit-cooling-rate">Taux de Refroidissement :</label>
+                            <input type="number" id="recuit-cooling-rate" name="recuit-cooling-rate" step="0.01" min="0" max="1" value="0.95">
+
+                            <label for="recuit-max-iterations">Nombre Max d'Itérations :</label>
+                            <input type="number" id="recuit-max-iterations" name="recuit-max-iterations" min="1" value="1000">
+                        </div>
+                        <div id="tabou-params" style="display: none;">
+                            <h2>Recherche Tabou - Paramètres</h2>
+
+                            <label for="tabou-tabu-tenure">Tabu Tenure :</label>
+                            <input type="number" id="tabou-tabu-tenure" name="tabou-tabu-tenure" min="1" value="5">
+
+                            <label for="tabou-max-iterations">Nombre Max d'Itérations :</label>
+                            <input type="number" id="tabou-max-iterations" name="tabou-max-iterations" min="1" value="100">
+
+                            <label for="tabou-max-no-improve">Max Sans Amélioration :</label>
+                            <input type="number" id="tabou-max-no-improve" name="tabou-max-no-improve" min="1" value="50">
+                        </div>
+
+                        <div id="hillclimbing-params" style="display: none;">
+                            <h2>Hill Climbing - Paramètres</h2>
+
+                            <label for="hillclimbing-max-iterations">Nombre Max d'Itérations :</label>
+                            <input type="number" id="hillclimbing-max-iterations" name="hillclimbing-max-iterations" min="1" value="1000">
+
+                            <label for="hillclimbing-neighborhood-size">Taille du Voisinage :</label>
+                            <input type="number" id="hillclimbing-neighborhood-size" name="hillclimbing-neighborhood-size" min="1" value="10">
+                        </div>
+
+
+                        <div id="vns-params" style="display: none;">
+                            <h2>Variable Neighborhood Search (VNS) - Paramètres</h2>
+
+                            <label for="vns-max-iterations">Nombre Max d'Itérations :</label>
+                            <input type="number" id="vns-max-iterations" name="vns-max-iterations" min="1" value="100">
+
+                            <label for="vns-k-max">Taille Max du Voisinage :</label>
+                            <input type="number" id="vns-k-max" name="vns-k-max" min="1" value="3">
+                        </div>
+                        <div id="ibm-params" style="display: none;">
+                            <h2>Iterative Beam Search Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>   
+                        <div id="ibmdynam-params" style="display: none;"> 
+                            <h2>Iterative Beam Search améliorée Parameters</h2> 
+
+                            <label for="ibm-guiding-func">Fonction de Guidage :</label>
+                            <select id="ibm-guiding-func" name="g_id">
+                                <option value="1">Lower Bound</option>
+                                <option value="2">Idle Time</option>
+                                <option value="3">Mixte</option>
+                                <option value="4">Weighted Idle Time</option>
+                            </select>
+
+                            <label for="ibmdynam-neh-guidance">Pourcentage NEH (%):</label>
+                            <input type="number" id="ibmdynam-neh-guidance" name="ibmdynam-neh-guidance" min="0" max="100" value="50">
+
+                            <label for="ibmdynam-decayfactor">Facteur de décroissance:</label>
+                            <input type="number" id="ibmdynam-decayfactor" name="ibmdynam-decayfactor" min="0" max="1" step="0.01" value="0.8">
+                        </div>
+
+                        <div id="branch-bound-params" style="display: none;">
+                            <h2>Branch and Bound Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>                        
+                        <div id="NEH-params" style="display: none;">
+                            <h2>NEH Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>  
+                        <div id="CDS-params" style="display: none;">
+                            <h2>CDS Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>
+                        <div id="GreedyNEH-params" style="display: none;">
+                            <h2>GreedyNEH Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>
+                        <div id="Gupta-params" style="display: none;">
+                            <h2>Gupta Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>
+                        <div id="palmer-params" style="display: none;">
+                            <h2>Palmer Parameters</h2>
+                            <p>Pas de paramètres à configurer pour cet algorithme.</p>
+                        </div>
+                       
+                        
+                        <h2>Instance Selection</h2>
+                        <label for="instance">Taillard Instance:</label>
+                        <select id="instance" name="instance">
+                            <option value="tai20_5">tai20_5 (20 jobs, 5 machines)</option>
+                            <option value="tai20_10">tai20_10 (20 jobs, 10 machines)</option>
+                            <option value="tai20_20">tai20_20 (20 jobs, 20 machines)</option>
+                            <option value="tai50_5">tai50_5 (50 jobs, 5 machines)</option>
+                            <option value="tai50_10">tai50_10 (50 jobs, 10 machines)</option>
+                            <option value="tai50_20">tai50_20 (50 jobs, 20 machines)</option>
+                            <option value="tai100_5">tai100_5 (100 jobs, 5 machines)</option>
+                            <option value="tai100_10">tai100_10 (100 jobs, 10 machines)</option>
+                            <option value="tai100_20">tai100_20 (100 jobs, 20 machines)</option>
+                            <option value="tai200_10">tai200_10 (200 jobs, 10 machines)</option>
+                            <option value="tai200_20">tai200_20 (200 jobs, 20 machines)</option>
+                            <option value="tai500_20">tai500_20 (500 jobs, 20 machines)</option>
+
+                        </select>
+                        
+                        <button type="submit" id="run-btn">
+                            <i class="fas fa-play"></i> Run Optimization
+                        </button>
+                    </form>
+                </div>
+            </section>
+            
+            <section class="visualization">
+                <div class="card" id="results-card">
+                    <h2>Results</h2>
+                    <div id="initial-message">
+                        <p>Select an algorithm, configure parameters, and run the optimization to see results.</p>
+                    </div>
+                    <div id="loading" class="hidden">
+                        <div class="spinner"></div>
+                        <p style="text-align: center;">Running optimization...</p>
+                    </div>
+                    <div id="results-content" class="hidden">
+                        <div class="results">
+                            <div>
+                                <div class="metric">
+                                    <div class="metric-label">Makespan:</div>
+                                    <div class="metric-value" id="makespan-value">1234</div>
+                                </div>
+                                <div class="metric">
+                                    <div class="metric-label">RDP (%):</div>
+                                    <div class="metric-value" id="rdp-value">5.67%</div>
+                                </div>
+                                <div>
+                                <div class="metric">
+                                    <div class="metric-label">Algorithm:</div>
+                                    <div class="metric-value" id="algo-value">Genetic Algorithm</div>
+                                </div>
+                                <div class="metric">
+                                    <div class="metric-label">Instance:</div>
+                                    <div class="metric-value" id="instance-value">tai20_5</div>
+                                </div>
+                            </div>
+                                <div class="metric">
+                                    <div class="metric-label">Execution Time:</div>
+                                    <div class="metric-value" id="time-value">0.45s</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h3 style="margin-top: 20px;">Best Job Sequence</h3>
+                        <div class="sequence-display" id="sequence-display">
+                            <!-- Job sequence will be displayed here -->
+                        </div>
+
+                        <h3>Gantt Chart</h3>
+                        <div id="gantt-container">
+                            <!-- Gantt chart will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('genetic-params').style.display = 'none';
+            document.getElementById('ibmdynam-params').style.display = 'none';
+            document.getElementById('aco-params').style.display = 'none';
+            document.getElementById('branch-bound-params').style.display = 'none';
+            document.getElementById('NEH-params').style.display = 'none';
+            document.getElementById('CDS-params').style.display = 'none';
+            document.getElementById('GreedyNEH-params').style.display = 'none';
+            document.getElementById('Gupta-params').style.display = 'none';
+            document.getElementById('palmer-params').style.display = 'none';
+            document.getElementById('vns-params').style.display = 'none';
+            document.getElementById('recuit-params').style.display = 'none';
+            document.getElementById('tabou-params').style.display = 'none';
+            document.getElementById('ibm-params').style.display = 'none';
+            document.getElementById('hillclimbing-params').style.display = 'none';
+
+
+
+
+
+            const algorithmSelect = document.getElementById('algorithm');
+            const geneticParams = document.getElementById('genetic-params');
+            const ibmdynamParams = document.getElementById('ibmdynam-params');
+            const acoParams = document.getElementById('aco-params');
+            const recuitParams = document.getElementById('recuit-params');
+            const vnsParams = document.getElementById('vns-params');
+            const tabouParams = document.getElementById('tabou-params');
+            const hillclimbingParams = document.getElementById('hillclimbing-params');
+            const form = document.getElementById('algorithm-form');
+            const initialMessage = document.getElementById('initial-message');
+            const loadingDiv = document.getElementById('loading');
+            const resultsContent = document.getElementById('results-content');
+
+            algorithmSelect.addEventListener('change', function() {
+            const selected = this.value;
+
+                    // Masquer tous les paramètres
+                    geneticParams.style.display = 'none';
+                    acoParams.style.display = 'none';
+                    recuitParams.style.display = 'none';
+                    ibmdynamParams.style.display = 'none';
+                    vnsParams.style.display = 'none';
+                    tabouParams.style.display = 'none';
+                    hillclimbingParams.style.display = 'none';
+                    document.getElementById('branch-bound-params').style.display = 'none';
+                    document.getElementById('ibm-params').style.display = 'none';
+                    document.getElementById('NEH-params').style.display = 'none';
+                    document.getElementById('CDS-params').style.display = 'none';
+                    document.getElementById('Gupta-params').style.display = 'none';
+                    document.getElementById('GreedyNEH-params').style.display = 'none';
+                    document.getElementById('palmer-params').style.display = 'none';
+
+
+
+                    // Afficher les bons paramètres selon l'algorithme
+                    if (selected === 'genetic') {       
+                        geneticParams.style.display = 'block';
+                    } else if (selected === 'branch_bound') {
+                        document.getElementById('branch-bound-params').style.display = 'block';
+                    } else if (selected === 'aco') {
+                        acoParams.style.display = 'block';
+                    } else if (selected === 'ibmdynam') {
+                        ibmdynamParams.style.display = 'block';
+                    } else if (selected === 'neh') {
+                        document.getElementById('NEH-params').style.display = 'block';
+                    } else if (selected === 'cds') {
+                        document.getElementById('CDS-params').style.display = 'block';
+                    } else if (selected === 'Gupta') {
+                        document.getElementById('Gupta-params').style.display = 'block';
+                    } else if (selected === 'greedy_neh') {
+                        document.getElementById('GreedyNEH-params').style.display = 'block';
+                    } else if (selected === 'ibm') {
+                        document.getElementById('ibm-params').style.display = 'block';
+                    }else if (selected === 'palmer') {
+                        document.getElementById('palmer-params').style.display = 'block';
+                    }else if (selected === 'recuit') {
+                        recuitParams.style.display = 'block';
+                    }else if (selected === 'tabou') {
+                        tabouParams.style.display = 'block';
+                    }else if (selected === 'vns') {
+                        vnsParams.style.display = 'block';
+                    }
+                    else if (selected === 'hillclimbing') {
+                        hillclimbingParams.style.display = 'block';
+                    }
+                });
+            
+            // Submit form handler
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                runOptimization();
+            });
+            
+            function runOptimization() {
+                // Cacher les messages
+                initialMessage.classList.add('hidden');
+                loadingDiv.classList.remove('hidden');
+                resultsContent.classList.add('hidden');
+
+                const algorithm = document.getElementById('algorithm').value;
+                const instance = document.getElementById('instance').value;
+
+                const formData = {
+                    algorithm: algorithm,
+                    instance: instance
+                };
+
+                // Ajouter les paramètres seulement si l'algo est "genetic"
+                if (algorithm === 'genetic') {
+                    formData.pop_size      = document.getElementById('pop-size').value;
+                    formData.generations   = document.getElementById('generations').value;
+                    formData.crossover_prob= document.getElementById('crossover-prob').value;
+                    formData.mutation_prob = document.getElementById('mutation-prob').value;
+                    formData.tournament_size = document.getElementById('tournament-size').value;
+                    formData.elite_size    = document.getElementById('elite-size').value;
+                }
+               
+
+                // ACO
+                if (algorithm === 'aco') {
+                    formData.num_ants         = document.getElementById('aco-num-ants').value;
+                    formData.iterations       = document.getElementById('aco-iterations').value;
+                    formData.alpha            = document.getElementById('aco-alpha').value;
+                    formData.beta             = document.getElementById('aco-beta').value;
+                    formData.evaporation_rate = document.getElementById('aco-evaporation-rate').value;
+                    formData.q0               = document.getElementById('aco-q0').value;
+                }
+                if (algorithm === 'recuit') {
+                    formData.initial_temperature = document.getElementById('recuit-initial-temperature').value;
+                    formData.cooling_rate        = document.getElementById('recuit-cooling-rate').value;
+                    formData.max_iterations      = document.getElementById('recuit-max-iterations').value;
+                }
+                if (algorithm === 'vns') {
+                    formData.max_iter = document.getElementById('vns-max-iterations').value;
+                    formData.k_max   = document.getElementById('vns-k-max').value;
+                }
+                if (algorithm === 'tabou') {
+                    formData.tabu_tenure       = document.getElementById('tabou-tabu-tenure').value;
+                    formData.max_iterations    = document.getElementById('tabou-max-iterations').value;
+                    formData.max_no_improve    = document.getElementById('tabou-max-no-improve').value;
+                }
+
+                if (algorithm === 'hillclimbing') {
+                    formData.max_iter = document.getElementById('hillclimbing-max-iterations').value;
+                    formData.neighborhood_size = document.getElementById('hillclimbing-neighborhood-size').value;
+                }
+
+
+                // IBM dynamique
+                if (algorithm === 'ibmdynam') {
+                    formData.g_id = document.getElementById('ibm-guiding-func').value;  
+                    formData.neh_guidance = document.getElementById('ibmdynam-neh-guidance').value;   // entre 0 et 100
+                    formData.decay_factor = document.getElementById('ibmdynam-decayfactor').value;    // entre 0 et 1
+                }
+
+
+                
+                console.log("FormData envoyé :", formData);
+                // Appel à l'API
+                fetch('http://localhost:5000/api/optimize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    loadingDiv.classList.add('hidden');
+                    resultsContent.classList.remove('hidden');
+                    showResults(data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    loadingDiv.classList.add('hidden'); 
+                    initialMessage.classList.remove('hidden');
+                    alert('Erreur pendant l’optimisation : ' + error.message);
+                });
+            }
+
+            
+            function showResults(results) {
+                // Affichage du Makespan
+                const makespanEl = document.getElementById('makespan-value');
+                if (makespanEl && results.makespan !== undefined) {
+                    makespanEl.textContent = results.makespan;
+                }
+
+                // Affichage du RDP (%)
+                const rdpEl = document.getElementById('rdp-value');
+                if (rdpEl && typeof results.rdp === 'number') {
+                    rdpEl.textContent = results.rdp.toFixed(2) + '%';
+                }
+
+                // Affichage du temps d'exécution
+                const timeEl = document.getElementById('time-value');
+                if (timeEl && typeof results.execution_time === 'number') {
+                    timeEl.textContent = results.execution_time.toFixed(2) + 's';
+                }
+
+                // Nom lisible de l'algorithme
+                const algorithmValue = document.getElementById('algorithm')?.value || 'unknown';
+                const algoLabels = {
+                    genetic: 'Genetic Algorithm',
+                    aco: 'ACO Algorithm',
+                    branch_bound: 'Branch and Bound',
+                    neh: 'NEH Heuristic',
+                    cds: 'CDS Heuristic',
+                    Gupta: 'Gupta Heuristic',
+                    palmer: 'Palmer Heuristic',
+                    vns: 'VNS Heuristic',
+                    tabou: 'Tabu Search',
+                    hillclimbing: 'Hill Climbing',
+                    greedy_neh: 'Greedy NEH Heuristic',
+                    recuit: 'Simulated Annealing',
+                    ibm: 'Iterative Beam Search (Hybridation haut niveau)',
+                    ibmdynam: 'Iterative Beam Search (Hybridation bas niveau)'
+                };
+
+                const algoEl = document.getElementById('algo-value');
+                if (algoEl) {
+                    algoEl.textContent = algoLabels[algorithmValue] || 'Unknown Algorithm';
+                }
+
+                // Instance sélectionnée
+                const instanceEl = document.getElementById('instance-value');
+                if (instanceEl) {
+                    instanceEl.textContent = document.getElementById('instance')?.value || 'Not specified';
+                }
+
+                // Affichage de la séquence des jobs
+                const sequenceDisplay = document.getElementById('sequence-display');
+                if (sequenceDisplay && Array.isArray(results.sequence)) {
+                    sequenceDisplay.innerHTML = '';
+                    results.sequence.forEach(job => {
+                        const jobElement = document.createElement('span');
+                        jobElement.className = 'job-num';
+                        jobElement.textContent = job;
+                        sequenceDisplay.appendChild(jobElement);
+                    });
+                }
+
+                // Rendu du diagramme de Gantt
+                if (results.gantt_data) {
+                    renderGanttChart(results.gantt_data);
+                }
+            }
+
+
+            
+            function renderGanttChart(ganttData) {
+                const container = document.getElementById('gantt-container');
+                container.innerHTML = '';
+                
+                // Find max completion time for scaling
+                const maxTime = Math.max(...ganttData.map(task => task.end));
+                
+                // Group tasks by machine
+                const machineGroups = {};
+                ganttData.forEach(task => {
+                    if (!machineGroups[task.machine]) {
+                        machineGroups[task.machine] = [];
+                    }
+                    machineGroups[task.machine].push(task);
+                });
+                
+                // Sort machines
+                const sortedMachines = Object.keys(machineGroups).sort((a, b) => Number(a) - Number(b));
+                
+                // Create a row for each machine
+                sortedMachines.forEach(machineId => {
+                    const machineRow = document.createElement('div');
+                    machineRow.className = 'machine-row';
+                    
+                    const machineLabel = document.createElement('div');
+                    machineLabel.className = 'machine-label';
+                    machineLabel.textContent = `M${machineId}`;
+                    machineRow.appendChild(machineLabel);
+                    
+                    // Add job blocks to machine row
+                    machineGroups[machineId].forEach(task => {
+                        const jobBlock = document.createElement('div');
+                        jobBlock.className = `job-block color-${task.job % 20}`;
+                        
+                        // Calculate position and width based on start and duration
+                        const leftPos = (task.start / maxTime) * 100;
+                        const width = (task.duration / maxTime) * 100;
+                        
+                        jobBlock.style.left = `${leftPos}%`;
+                        jobBlock.style.width = `${width}%`;
+                        jobBlock.textContent = `J${task.job}`;
+                        
+                        machineRow.appendChild(jobBlock);
+                    });
+                    
+                    container.appendChild(machineRow);
+                });
+                
+                // Add timeline at the bottom
+                const timeline = document.createElement('div');
+                timeline.className = 'timeline';
+                
+                // Add 6 time markers
+                const numMarkers = 6;
+                for (let i = 0; i < numMarkers; i++) {
+                    const timeValue = Math.round((maxTime / (numMarkers - 1)) * i);
+                    const marker = document.createElement('div');
+                    marker.className = 'timeline-mark';
+                    marker.textContent = timeValue;
+                    marker.style.width = `${100 / (numMarkers - 1)}%`;
+                    timeline.appendChild(marker);
+                }
+                
+                container.appendChild(timeline);
+            }
+            
+            function getMockResults() {
+                // Generate random job sequence based on selected instance
+                const instance = document.getElementById('instance').value;
+                let numJobs = 20;
+                if (instance.includes('50')) numJobs = 50;
+                if (instance.includes('100')) numJobs = 100;
+                if (instance.includes('200')) numJobs = 200;
+                if (instance.includes('500')) numJobs = 500;
+
+
+                
+                const sequence = Array.from({length: numJobs}, (_, i) => i);
+                shuffleArray(sequence);
+                
+                // Generate mock Gantt data
+                const numMachines = instance.includes('_5') ? 5 : (instance.includes('_10') ? 10 : 20);
+                const ganttData = generateMockGanttData(sequence, numMachines);
+
+                const end = performance.now();
+                const executionTime = (end - start) / 1000; // en secondes
+                return {
+                    sequence: sequence,
+                    makespan: ganttData[ganttData.length - 1].end,
+                    rdp: Math.random() * 10 , // Random RDP between 0% and 10%
+                    gantt_data: ganttData,
+                    execution_time: executionTime
+                };
+            }
+            
+            function generateMockGanttData(sequence, numMachines) {
+                const ganttData = [];
+                const completionTimes = Array(numMachines).fill(0);
+                
+                sequence.forEach((job, idx) => {
+                    for (let m = 0; m < numMachines; m++) {
+                        // Generate a random processing time between 5 and 20
+                        const processingTime = Math.floor(Math.random() * 15) + 5;
+                        
+                        let startTime;
+                        if (m === 0 && idx === 0) {
+                            startTime = 0;
+                        } else if (m === 0) {
+                            startTime = completionTimes[m];
+                        } else if (idx === 0) {
+                            startTime = completionTimes[m-1];
+                        } else {
+                            startTime = Math.max(completionTimes[m], completionTimes[m-1]);
+                        }
+                        
+                        const endTime = startTime + processingTime;
+                        completionTimes[m] = endTime;
+                        
+                        ganttData.push({
+                            job: job,
+                            machine: m,
+                            start: startTime,
+                            duration: processingTime,
+                            end: endTime
+                        });
+                    }
+                });
+                
+                return ganttData;
+            }
+            
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+        });
+    </script>
+</body>
+</html>
